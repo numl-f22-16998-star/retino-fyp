@@ -1,0 +1,56 @@
+dataset:
+  root: .
+  split_dir: artifacts/splits
+  image_size: 320
+  num_workers: 2
+
+split:
+  val_size: 0.15
+  test_size: 0.15
+  seed: 42
+
+model:
+  name: tf_efficientnet_b3_ns
+  num_classes: 5
+  pretrained: true
+  drop_rate: 0.3
+
+training:
+  max_epochs: 80
+  batch_size: 16
+  lr: 0.0003
+  backbone_lr: 0.0001
+  weight_decay: 0.0001
+  label_smoothing: 0.0
+  use_amp: true
+  grad_clip_norm: 1.0
+
+loss:
+  type: focal
+  focal_gamma: 2.0
+  class_weighted: true
+
+scheduler:
+  type: plateau
+  factor: 0.5
+  patience: 3
+  min_lr: 1.0e-6
+
+early_stopping:
+  monitor: macro_f1
+  mode: max
+  patience: 10
+  min_delta: 0.002
+
+sampling:
+  use_weighted_sampler: true
+
+augment:
+  hflip_prob: 0.5
+  rotation_degrees: 10
+  brightness: 0.15
+  contrast: 0.15
+  blur_prob: 0.1
+
+output:
+  dir: artifacts/runs/exp_colab

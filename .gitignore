@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+
+# Virtual environment
+.venv/
+venv/
+
+# Training outputs
+artifacts/
+
+# Local helper files
+hello.log
+install_torch.log
+train_live.log
+train_run.log
+verify_env.txt
+
+# Dataset directories (keep local, do not push)
+0_No_DR/
+1_Mild/
+2_Moderate/
+3_Severe/
+4_Proliferative_DR/
