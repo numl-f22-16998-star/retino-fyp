@@ -98,6 +98,8 @@ def main():
     batch_size = int(cfg["training"]["batch_size"])
     num_workers = int(cfg["dataset"].get("num_workers", 4))
 
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
     pin_memory = device.type == "cuda"
 
     train_loader = DataLoader(
@@ -122,8 +124,6 @@ def main():
         num_workers=num_workers,
         pin_memory=pin_memory,
     )
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     model = timm.create_model(
         cfg["model"]["name"],
