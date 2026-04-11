@@ -1,6 +1,6 @@
 dataset:
   root: .
-  split_dir: artifacts/splits
+  split_dir: /content/drive/MyDrive/Retino-FYP-Runs/exp_colab_live/splits
   image_size: 320
   num_workers: 2
 
@@ -53,4 +53,4 @@ augment:
   blur_prob: 0.1
 
 output:
-  dir: artifacts/runs/exp_colab
+  dir: /content/drive/MyDrive/Retino-FYP-Runs/exp_colab_live

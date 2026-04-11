@@ -29,6 +29,8 @@ from src.train_utils import EarlyStopping, evaluate, save_json, set_seed, train_
 def parse_args():
     parser = argparse.ArgumentParser(description="Train DR classifier")
     parser.add_argument("--config", type=str, default="configs/train.yaml")
+    parser.add_argument("--resume", type=str, default="", help="Path to checkpoint to resume from")
+    parser.add_argument("--auto-resume", action="store_true", help="Auto-resume from output_dir/checkpoints/last.pt")
     return parser.parse_args()
 
 
@@ -167,11 +169,40 @@ def main():
     best_state = None
     best_metric = -float("inf")
     max_epochs = int(cfg["training"]["max_epochs"])
+    start_epoch = 1
+
+    # Resume path priority: explicit --resume, then --auto-resume from last.pt
+    resume_path = Path(args.resume) if args.resume else None
+    if resume_path is None and args.auto_resume:
+        candidate = ckpt_dir / "last.pt"
+        if candidate.exists():
+            resume_path = candidate
+
+    if resume_path is not None and resume_path.exists():
+        print(f"Resuming from checkpoint: {resume_path}")
+        checkpoint = torch.load(resume_path, map_location=device)
+        model.load_state_dict(checkpoint["model_state"])
+
+        if "optimizer_state" in checkpoint:
+            optimizer.load_state_dict(checkpoint["optimizer_state"])
+        if scheduler is not None and "scheduler_state" in checkpoint:
+            scheduler.load_state_dict(checkpoint["scheduler_state"])
+        if "scaler_state" in checkpoint:
+            scaler.load_state_dict(checkpoint["scaler_state"])
+
+        start_epoch = int(checkpoint.get("epoch", 0)) + 1
+        history = checkpoint.get("history", [])
+        best_metric = float(checkpoint.get("best_macro_f1", best_metric))
+        early.best = best_metric
+        early.counter = 0
+        best_state = copy.deepcopy(model.state_dict())
+        print(f"Resume start epoch: {start_epoch}")
+        print(f"Best val macro F1 so far: {best_metric:.4f}")
 
     print(f"Training on device: {device}")
     print(f"Max epochs: {max_epochs}")
 
-    for epoch in range(1, max_epochs + 1):
+    for epoch in range(start_epoch, max_epochs + 1):
         train_loss = train_one_epoch(
             model,
             train_loader,
@@ -209,11 +240,29 @@ def main():
                     "epoch": epoch,
                     "model_state": best_state,
                     "optimizer_state": optimizer.state_dict(),
+                    "scheduler_state": scheduler.state_dict() if scheduler is not None else None,
+                    "scaler_state": scaler.state_dict(),
                     "best_macro_f1": best_metric,
+                    "history": history,
                     "config": cfg,
                 },
                 ckpt_dir / "best.pt",
             )
+
+        # Always save last checkpoint so interrupted Colab runs can resume.
+        torch.save(
+            {
+                "epoch": epoch,
+                "model_state": model.state_dict(),
+                "optimizer_state": optimizer.state_dict(),
+                "scheduler_state": scheduler.state_dict() if scheduler is not None else None,
+                "scaler_state": scaler.state_dict(),
+                "best_macro_f1": best_metric,
+                "history": history,
+                "config": cfg,
+            },
+            ckpt_dir / "last.pt",
+        )
 
         should_stop = early.step(val_metrics["macro_f1"])
         if should_stop:
